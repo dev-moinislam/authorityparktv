@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="author" content="Authority Park TV">
+  <title>Authority Park TV - Live Web Streams Portal</title>
+  
+  <!-- PWA Meta Tags -->
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#ff3366">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="/logo.svg">
+  
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="styles.css">
+  
+  <!-- HLS Streaming Library -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="logo-container">
+      <img src="logo.svg" alt="APTV Logo" class="logo-icon">
+      <div class="logo">AUTHORITY PARK <span class="highlight">TV</span></div>
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        <span>LIVE</span>
+      </div>
+    </div>
+    <div class="controls-group">
+      <!-- Theme Selector Dropdown -->
+      <div class="theme-selector">
+        <button class="btn-action" onclick="toggleThemeDropdown()">
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0m-.5 15a.5.5 0 0 0 .5.5A7 7 0 1 0 1.5 8a.5.5 0 0 0 .5.5.5.5 0 0 0 .5-.5 5.5 5.5 0 1 1 5.5 5.5.5.5 0 0 0-.5.5"/></svg>
+          THEME
+        </button>
+        <div id="themeDropdown" class="theme-dropdown">
+          <div class="theme-option active" onclick="setTheme('cyan')">
+            <div class="theme-dot" style="background: #00f0ff;"></div> Cyan Neon
+          </div>
+          <div class="theme-option" onclick="setTheme('pink')">
+            <div class="theme-dot" style="background: #ff007f;"></div> Hot Pink
+          </div>
+          <div class="theme-option" onclick="setTheme('emerald')">
+            <div class="theme-dot" style="background: #10b981;"></div> Emerald
+          </div>
+          <div class="theme-option" onclick="setTheme('orange')">
+            <div class="theme-dot" style="background: #f97316;"></div> Sunburst
+          </div>
+        </div>
+      </div>
+
+      <button id="fsBtn" class="btn-action btn-fullscreen" onclick="toggleFullscreen()">
+        <!-- Fullscreen SVG Icon -->
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M1.5 1a.5.5 0 0 0-.5.5v3a.5.5 0 0 1-1 0v-3A1.5 1.5 0 0 1 1.5 0h3a.5.5 0 0 1 0 1zM11 .5a.5.5 0 0 1 .5-.5h3A1.5 1.5 0 0 1 16 1.5v3a.5.5 0 0 1-1 0v-3a.5.5 0 0 0-.5-.5h-3a.5.5 0 0 1-.5-.5zM.5 11a.5.5 0 0 1 .5.5v3a.5.5 0 0 0 .5.5h3a.5.5 0 0 1 0 1h-3a1.5 1.5 0 0 1-1.5-1.5v-3a.5.5 0 0 1 .5-.5zm15 0a.5.5 0 0 1 .5.5v3a1.5 1.5 0 0 1-1.5 1.5h-3a.5.5 0 0 1 0-1h3a.5.5 0 0 0 .5-.5v-3a.5.5 0 0 1 .5-.5z"/></svg>
+        FULLSCREEN (OK)
+      </button>
+      <button class="btn-action" onclick="shareMe()">
+        <!-- Share SVG Icon -->
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M13.5 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M11 2.5a2.5 2.5 0 1 1 .603 1.628l-6.718 3.12a2.5 2.5 0 0 1 0 1.504l6.718 3.12a2.5 2.5 0 1 1-.488.876l-6.718-3.12a2.5 2.5 0 1 1 0-3.256l6.718-3.12a2.5 2.5 0 0 1 1.107-1.127z"/></svg>
+        SHARE PORTAL
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Grid -->
+  <main>
+    <!-- Player Section -->
+    <div class="player-section">
+      <!-- Ambilight glow element backing the video player -->
+      <div id="ambilight-glow" class="ambilight-shadow"></div>
+
+      <div class="video-container" id="videoContainer">
+        <!-- Loader Spinner Overlay -->
+        <div id="playerLoader" class="stream-loader">
+          <div class="spinner"></div>
+        </div>
+
+        <!-- Audio Unmute Overlay -->
+        <div id="audioOverlay" class="audio-alert-overlay" style="display: none;">
+          <button id="audioPromptBtn" class="audio-alert-btn" onclick="unlockAudio()">CLICK TO UNMUTE AUDIO</button>
+        </div>
+
+        <!-- Player Error Overlay -->
+        <div id="errorOverlay" class="player-error-overlay" style="display: none;">
+          <div class="error-title">STREAM OFFLINE</div>
+          <div class="error-msg" id="errorMsg">This channel is currently offline or loading failed.</div>
+          <button class="btn-retry" onclick="retryStream()">RETRY LOADING</button>
+        </div>
+
+        <!-- Transient Volume Toast Overlay -->
+        <div id="volumeToast" class="volume-toast" style="display: none;">
+          <div class="volume-toast-icon"></div>
+        </div>
+
+        <!-- HTML5 Video Element -->
+        <video id="video" preload="auto" playsinline crossorigin="anonymous"></video>
+      </div>
+
+      <!-- Info Bar / Settings / HUD Controls -->
+      <div class="player-info-container">
+        <div class="player-info-bar">
+          <div id="playing-now">Loading Channels...</div>
+          <div class="player-toolbar">
+            <button id="pipBtn" class="btn-icon-only" title="Picture in Picture" onclick="togglePiP()">
+              <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M0 3.5A1.5 1.5 0 0 1 1.5 2h13A1.5 1.5 0 0 1 16 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 0 12.5zM1.5 3a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h13a.5.5 0 0 0 .5-.5v-9a.5.5 0 0 0-.5-.5z"/><path d="M8 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5z"/></svg>
+            </button>
+            <button id="ambilightToggle" class="btn-icon-only active" title="Toggle Ambilight" onclick="toggleAmbilight()">
+              <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M2 6a6 6 0 1 1 10.174 4.31c-.203.196-.359.4-.453.619l-.762 1.769A.5.5 0 0 1 10.5 13a.5.5 0 0 1 0 1 .5.5 0 0 1 0 1l-.224.447a1 1 0 0 1-.894.553H6.618a1 1 0 0 1-.894-.553L5.5 15a.5.5 0 0 1 0-1 .5.5 0 0 1 0-1a.5.5 0 0 1-.459-.302l-.761-1.77a1.96 1.96 0 0 0-.453-.618A5.98 5.98 0 0 1 2 6m6-5a5 5 0 0 0-3.479 8.592c.263.254.514.564.676.941L5.83 12h4.342l.632-1.467c.162-.377.413-.687.676-.941A5 5 0 0 0 8 1"/></svg>
+            </button>
+            <button id="cinemaToggle" class="btn-icon-only" title="Cinema Mode" onclick="toggleCinema()">
+              <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M6 .278a.77.77 0 0 1 .08.858 7.2 7.2 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277q.792-.001 1.533-.16a.79.79 0 0 1 .81.316.73.73 0 0 1-.031.893A8.35 8.35 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.321 5.3 1.05a.73.73 0 0 1 .7-.772zm.244 1.637C3.96 2.18 2 4.633 2 7.708 2 11.184 4.835 14 8.344 14c1.88 0 3.574-.82 4.767-2.128a6.5 6.5 0 0 1-7.753-7.753z"/></svg>
+            </button>
+            <button id="aspectToggle" class="btn-icon-only" title="Aspect Ratio: Original (Contain)" onclick="toggleAspectRatio()">
+              <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M5.828 10.172a.5.5 0 0 0-.707 0l-4.096 4.096V11.5a.5.5 0 0 0-1 0v4a.5.5 0 0 0 .5.5h4a.5.5 0 0 0 0-1H1.707l4.096-4.096a.5.5 0 0 0 0-.707zm4.344 0a.5.5 0 0 1 .707 0l4.096 4.096V11.5a.5.5 0 0 1 1 0v4a.5.5 0 0 1-.5.5h-4a.5.5 0 0 1 0-1h2.793l-4.096-4.096a.5.5 0 0 1 0-.707zm-4.344-4.344a.5.5 0 0 1-.707 0L1.028 1.732V4.5a.5.5 0 0 1-1 0v-4a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 0 1H1.732l4.096 4.096a.5.5 0 0 1 0 .707zm4.344 0a.5.5 0 0 0 .707 0l4.096-4.096V4.5a.5.5 0 0 0 1 0v-4a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0 0 1h2.793L10.172 5.828a.5.5 0 0 0 0 .707z"/></svg>
+            </button>
+            <button id="diagToggle" class="btn-icon-only" title="Toggle Stream Diagnostics" onclick="toggleDiagnostics()">
+              <svg width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M11.5 1a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-1 0V2.707l-3.146 3.147a.5.5 0 0 1-.708 0L4 2.707 1.354 5.354a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0L7 4.293 9.646 1.646A.5.5 0 0 1 10 1.5zM1.5 11.5a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 0 1H2.707l3.147 3.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708-.708L4.793 15 2.146 12.354a.5.5 0 0 1-.646-.854m13 0a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-1 0V2.707L11.354 5.854a.5.5 0 1 1-.708-.708l3-3a.5.5 0 0 1 .708 0L12 4.293 14.646 1.646a.5.5 0 0 1 .354-.147"/></svg>
+            </button>
+            <div class="stream-status">
+              <div class="status-dot"></div>
+              <span id="health-label">Status: Active</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Volume Control Bar -->
+        <div class="volume-control-container">
+          <button id="volumeMuteBtn" class="btn-icon-only" onclick="toggleVolumeMute()">
+            <svg id="volumeIcon" width="18" height="18" fill="currentColor" viewBox="0 0 16 16"><path d="M11.536 14.01A8.47 8.47 0 0 0 14 10c0-1.61-.45-3.11-1.224-4.407a.5.5 0 0 0-.856.517A7.47 7.47 0 0 1 13 10c0 1.258-.334 2.44-.917 3.464a.5.5 0 0 0 .453.546zM9.73 11.485c.677-.923 1.077-2.061 1.077-3.29 0-1.23-.4-2.368-1.078-3.29a.5.5 0 0 0-.802.6c.53.722.84 1.61.84 2.69 0 1.08-.31 1.968-.84 2.69a.5.5 0 0 0 .802.6zM6.4 4a.5.5 0 0 0-.757-.429L3.028 5.6H1.5A1.5 1.5 0 0 0 0 7.1v1.8A1.5 1.5 0 0 0 1.5 10.4h1.528l2.615 2.029A.5.5 0 0 0 6.4 12V4zm-.9 7.72L3.328 10.1A.5.5 0 0 0 3 10H1.5a.5.5 0 0 1-.5-.5v-1.8a.5.5 0 0 1 .5-.5H3a.5.5 0 0 0 .328-.1l2.172-1.62v7.24z"/></svg>
+          </button>
+          <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="1" oninput="setVolume(this.value)">
+          <span id="volumePct" style="font-family: var(--font-mono); font-size:12px; min-width: 35px; text-align: right;">100%</span>
+        </div>
+
+        <!-- Scientific Diagnostics HUD Panel -->
+        <div id="diagnosticsPanel" class="diagnostics-panel" style="display: none;">
+          <div class="diag-item">
+            <span class="diag-label">Latency / RTT</span>
+            <span id="diag-latency" class="diag-value">N/A</span>
+          </div>
+          <div class="diag-item">
+            <span class="diag-label">Bandwidth / Bitrate</span>
+            <span id="diag-bandwidth" class="diag-value">N/A</span>
+          </div>
+          <div class="diag-item">
+            <span class="diag-label">HLS Buffer Size</span>
+            <span id="diag-buffer" class="diag-value">N/A</span>
+          </div>
+          <div class="diag-item">
+            <span class="diag-label">Video Dimensions</span>
+            <span id="diag-resolution" class="diag-value">N/A</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar Section -->
+    <div class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-title">Broadcasters &amp; Channels</div>
+        
+        <!-- Search wrapper -->
+        <div class="search-wrapper">
+          <!-- Search Icon SVG -->
+          <svg class="search-icon" viewBox="0 0 16 16" fill="currentColor"><path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0"/></svg>
+          <input type="text" id="searchBar" class="search-input" placeholder="Search 200+ channels..." autocomplete="off">
+        </div>
+
+        <!-- Categories horizontal list -->
+        <div class="categories-container" id="categoryChips">
+          <div class="category-chip active" data-category="All">All</div>
+          <div class="category-chip" data-category="Favorites">★ Favorites</div>
+          <div class="category-chip" data-category="Recent">🕒 Recent</div>
+          <div class="category-chip" data-category="Sports">Sports</div>
+          <div class="category-chip" data-category="News">News</div>
+          <div class="category-chip" data-category="Entertainment">Entertainment</div>
+          <div class="category-chip" data-category="Movies">Movies</div>
+          <div class="category-chip" data-category="Kids">Kids</div>
+          <div class="category-chip" data-category="Religious">Religious</div>
+          <div class="category-chip" data-category="Premium">Premium</div>
+        </div>
+      </div>
+
+      <!-- Channel List container -->
+      <div class="ch-list" id="channelList"></div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <div><b>AUTHORITY PARK <span class="highlight" style="background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">TV</span></b> — Live Web Streams Portal</div>
+    <div id="liveClock"></div>
+  </footer>
+
+  <!-- Channels Data file -->
+  <script src="channels.js"></script>
+
+  <!-- Application Logic -->
+  <script>
+    // Register PWA Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+          .then(reg => console.log('Service Worker registered successfully!', reg.scope))
+          .catch(err => console.error('Service Worker registration failed:', err));
+      });
+    }
+
+    const video = document.getElementById('video');
+    const vContainer = document.getElementById('videoContainer');
+    const audioOverlay = document.getElementById('audioOverlay');
+    const audioPromptBtn = document.getElementById('audioPromptBtn');
+    const errorOverlay = document.getElementById('errorOverlay');
+    const errorMsg = document.getElementById('errorMsg');
+    const playerLoader = document.getElementById('playerLoader');
+    const chList = document.getElementById('channelList');
+    const playingLabel = document.getElementById('playing-now');
+    const healthLabel = document.getElementById('health-label');
+    
+    let hls = null;
+    let currentChannel = null;
+    let selectedCategory = "All";
+    let searchQuery = "";
+    
+    // Favorites & Recents lists
+    let favoritesList = JSON.parse(localStorage.getItem('aptv_favorites') || '[]');
+    let recentList = JSON.parse(localStorage.getItem('aptv_recent') || '[]');
+    
+    // Diagnostic stats
+    let currentBandwidth = 0;
+    let currentLatency = 0;
+    let diagInterval = null;
+    
+    // Ambilight variables
+    let ambilightEnabled = true;
+    let ambilightCanvas = document.createElement('canvas');
+    ambilightCanvas.width = 8;
+    ambilightCanvas.height = 6;
+    let ambilightCtx = ambilightCanvas.getContext('2d');
+    let ambilightGlow = document.getElementById('ambilight-glow');
+    
+    // Dynamic channel categorization helper
+    function getCategory(ch) {
+      const name = ch.name.toLowerCase();
+      if (name.includes("sports") || name.includes("football") || name.includes("cricket") || name.includes("golf") || name.includes("espn") || name.includes("tsn") || name.includes("talksport") || name.includes("aspor") || name.includes("bein") || name.includes("bt sport") || name.includes("nfl") || name.includes("ipl")) {
+        return "Sports";
+      }
+      if (name.includes("premium") || name.includes("gpcdn")) {
+        return "Premium";
+      }
+      if (name.includes("news") || name.includes("al jazeera") || name.includes("bloomberg") || name.includes("cnbc") || name.includes("weather") || name.includes("msnbc") || name.includes("talks") || name.includes("republic") || name.includes("taaza")) {
+        return "News";
+      }
+      if (name.includes("kids") || name.includes("cartoon") || name.includes("nick") || name.includes("disney") || name.includes("moonbug") || name.includes("doraemon") || name.includes("patlu") || name.includes("bhar") || name.includes("cbeebies")) {
+        return "Kids";
+      }
+      if (name.includes("quran") || name.includes("islam") || name.includes("sunnah") || name.includes("azan") || name.includes("peace") || name.includes("deen") || name.includes("eman") || name.includes("takbeer") || name.includes("madani") || name.includes("istiqama")) {
+        return "Religious";
+      }
+      if (name.includes("movie") || name.includes("drama") || name.includes("cinema") || name.includes("flix") || name.includes("goldmines") || name.includes("bollywood") || name.includes("hollywood") || name.includes("antarjal") || name.includes("freelancer") || name.includes("mardaani") || name.includes("surongo")) {
+        return "Movies";
+      }
+      return "Entertainment";
+    }
+
+    // Generate list of filtered channels
+    function getFilteredChannels() {
+      if (selectedCategory === "Favorites") {
+        return channels.filter(ch => {
+          const matchesSearch = ch.name.toLowerCase().includes(searchQuery.toLowerCase());
+          return matchesSearch && favoritesList.includes(ch.url);
+        });
+      }
+      if (selectedCategory === "Recent") {
+        return recentList
+          .map(url => channels.find(c => c.url === url))
+          .filter(Boolean)
+          .filter(ch => ch.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      }
+      return channels.filter(ch => {
+        const matchesSearch = ch.name.toLowerCase().includes(searchQuery.toLowerCase());
+        const cat = getCategory(ch);
+        const matchesCategory = (selectedCategory === "All") || (cat === selectedCategory);
+        return matchesSearch && matchesCategory;
+      });
+    }
+
+    // Render cards into the list sidebar
+    function renderChannels() {
+      chList.innerHTML = "";
+      const filtered = getFilteredChannels();
+
+      if (filtered.length === 0) {
+        chList.innerHTML = `<div class="no-results">No channels found in this category</div>`;
+        return;
+      }
+
+      filtered.forEach((ch) => {
+        const origIdx = channels.indexOf(ch) + 1;
+        const card = document.createElement('div');
+        card.className = 'ch-card';
+        if (currentChannel && currentChannel.url === ch.url) {
+          card.classList.add('active');
+        }
+        card.id = `ch-${origIdx}`;
+        card.tabIndex = "0";
+        
+        const catName = getCategory(ch);
+        const isFav = favoritesList.includes(ch.url);
+        
+        card.innerHTML = `
+          <div class="ch-info-meta">
+            <button class="fav-star ${isFav ? 'active' : ''}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}" onclick="toggleFav(event, '${ch.url}')">
+              <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16"><path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/></svg>
+            </button>
+            <img class="ch-logo-img" src="${ch.logo || 'logo.svg'}" alt="" onerror="this.src='logo.svg'">
+            <div style="display:flex; flex-direction:column; gap:2px;">
+              <span>${ch.name}</span>
+              <span style="font-size:10px; font-weight:normal; color:var(--text-muted-bright); text-transform:uppercase;">${catName}</span>
+            </div>
+          </div>
+          <span class="ch-num">CH ${origIdx}</span>
+        `;
+        
+        card.onclick = () => switchChannel(ch);
+        card.onkeydown = (e) => {
+          if (e.key === 'Enter') switchChannel(ch);
+        };
+        
+        chList.appendChild(card);
+      });
+      
+      // Auto-scroll to current active card
+      if (currentChannel) {
+        const origIdx = channels.indexOf(currentChannel) + 1;
+        const activeCard = document.getElementById(`ch-${origIdx}`);
+        if (activeCard && selectedCategory !== "Recent") {
+          activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    }
+
+    // Toggle Favorites
+    function toggleFav(event, url) {
+      event.stopPropagation();
+      const index = favoritesList.indexOf(url);
+      if (index > -1) {
+        favoritesList.splice(index, 1);
+      } else {
+        favoritesList.push(url);
+      }
+      localStorage.setItem('aptv_favorites', JSON.stringify(favoritesList));
+      renderChannels();
+    }
+
+    // Play a channel HLS stream
+    function switchChannel(ch) {
+      if (!ch) return;
+      currentChannel = ch;
+      const origIdx = channels.indexOf(ch) + 1;
+      
+      // Save current volume state before switching
+      const savedVol = video.volume;
+      const savedMute = video.muted;
+      
+      // Update recently played list
+      const urlIndex = recentList.indexOf(ch.url);
+      if (urlIndex > -1) {
+        recentList.splice(urlIndex, 1);
+      }
+      recentList.unshift(ch.url);
+      recentList = recentList.slice(0, 4);
+      localStorage.setItem('aptv_recent', JSON.stringify(recentList));
+
+      // Update sidebar active highlights
+      document.querySelectorAll('.ch-card').forEach(c => c.classList.remove('active'));
+      const activeCard = document.getElementById(`ch-${origIdx}`);
+      if (activeCard) {
+        activeCard.classList.add('active');
+      }
+
+      // Update HUD/labels
+      playingLabel.innerHTML = `<span style="color:var(--primary)">Watching:</span> ${ch.name} (Ch ${origIdx})`;
+      healthLabel.innerText = "Status: Connecting...";
+      
+      // Show loader, reset overlays
+      playerLoader.style.display = "flex";
+      audioOverlay.style.display = "none";
+      errorOverlay.style.display = "none";
+
+      // Stop HLS
+      if (hls) {
+        hls.destroy();
+        hls = null;
+      }
+
+      currentLatency = 0;
+      currentBandwidth = 0;
+
+      if (Hls.isSupported()) {
+        hls = new Hls({
+          maxBufferLength: 8,
+          maxMaxBufferLength: 15,
+          enableWorker: true,
+          lowLatencyMode: true
+        });
+        hls.loadSource(ch.url);
+        hls.attachMedia(video);
+        
+        // Restore volume states
+        video.volume = savedVol;
+        video.muted = savedMute;
+        
+        // HLS events
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          playerLoader.style.display = "none";
+          attemptAutoplay();
+        });
+
+        hls.on(Hls.Events.FRAG_BUFFERED, (event, data) => {
+          if (data && data.stats) {
+            currentLatency = data.stats.loading.latency || 0;
+            if (data.stats.bw) {
+              currentBandwidth = data.stats.bw / 1024 / 1024;
+            } else if (data.stats.loading.bandwidth) {
+              currentBandwidth = data.stats.loading.bandwidth / 1024 / 1024;
+            }
+          }
+        });
+
+        // Error recovery logic
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) {
+            switch (data.type) {
+              case Hls.ErrorTypes.NETWORK_ERROR:
+                console.warn("Fatal HLS network error, trying to recover...");
+                hls.startLoad();
+                break;
+              case Hls.ErrorTypes.MEDIA_ERROR:
+                console.warn("Fatal HLS media error, trying to recover...");
+                hls.recoverMediaError();
+                break;
+              default:
+                console.error("Fatal HLS error, cannot recover.");
+                showPlayerError();
+                break;
+            }
+          }
+        });
+      } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        // Native iOS/Safari fallback
+        video.src = ch.url;
+        video.load();
+        video.volume = savedVol;
+        video.muted = savedMute;
+        video.onloadedmetadata = () => {
+          playerLoader.style.display = "none";
+          attemptAutoplay();
+        };
+        video.onerror = () => {
+          showPlayerError();
+        };
+      } else {
+        playerLoader.style.display = "none";
+        showPlayerError("Browser Unsupported", "Your browser does not support HLS streaming.");
+      }
+    }
+
+    // Playback autoplay triggers
+    function attemptAutoplay() {
+      const playPromise = video.play();
+
+      if (playPromise !== undefined) {
+        playPromise.then(() => {
+          audioOverlay.style.display = "none";
+          healthLabel.innerText = "Status: Connected (Unmuted)";
+          if (ambilightEnabled) {
+            requestAnimationFrame(updateAmbilight);
+          }
+        }).catch(() => {
+          // Playback blocked by browser policy, play muted and prompt user to unmute
+          video.muted = true;
+          video.play().then(() => {
+            audioOverlay.style.display = "flex";
+            audioPromptBtn.focus();
+            healthLabel.innerText = "Status: Connected (Muted)";
+            if (ambilightEnabled) {
+              requestAnimationFrame(updateAmbilight);
+            }
+          });
+        });
+      }
+    }
+
+    // Unmute action
+    function unlockAudio() {
+      video.muted = false;
+      audioOverlay.style.display = "none";
+      healthLabel.innerText = "Status: Connected (Unmuted)";
+      updateVolumeUI();
+      // Restore focus to selected card
+      if (currentChannel) {
+        const origIdx = channels.indexOf(currentChannel) + 1;
+        const activeCard = document.getElementById(`ch-${origIdx}`);
+        if (activeCard) activeCard.focus();
+      }
+    }
+
+    // Handle stream playback errors
+    function showPlayerError(title = "STREAM OFFLINE", msg = "This broadcast link is currently offline or blocking external requests.") {
+      playerLoader.style.display = "none";
+      audioOverlay.style.display = "none";
+      errorOverlay.style.display = "flex";
+      errorOverlay.querySelector('.error-title').innerText = title;
+      errorMsg.innerText = msg;
+      healthLabel.innerText = "Status: Offline/Error";
+    }
+
+    // Retry stream playing
+    function retryStream() {
+      if (currentChannel) {
+        switchChannel(currentChannel);
+      }
+    }
+
+    // Fullscreen handling
+    function toggleFullscreen() {
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        if (vContainer.requestFullscreen) {
+          vContainer.requestFullscreen();
+        } else if (vContainer.webkitRequestFullscreen) {
+          vContainer.webkitRequestFullscreen();
+        }
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      }
+    }
+
+    // Share action
+    function shareMe() {
+      if (navigator.share) {
+        navigator.share({
+          title: 'Authority Park TV Live Streams',
+          text: 'Watch 200+ live HLS streams on APTV!',
+          url: window.location.origin
+        }).catch(console.error);
+      } else {
+        navigator.clipboard.writeText(window.location.origin)
+          .then(() => alert("Portal link copied to clipboard!"))
+          .catch(() => alert("Share URL: " + window.location.origin));
+      }
+    }
+
+    // Ambilight color extraction loop
+    function updateAmbilight() {
+      if (!ambilightEnabled || video.paused || video.ended) {
+        return;
+      }
+      
+      try {
+        ambilightCtx.drawImage(video, 0, 0, ambilightCanvas.width, ambilightCanvas.height);
+        const imgData = ambilightCtx.getImageData(0, 0, ambilightCanvas.width, ambilightCanvas.height).data;
+        
+        let r = 0, g = 0, b = 0;
+        const totalPixels = ambilightCanvas.width * ambilightCanvas.height;
+        for (let i = 0; i < imgData.length; i += 4) {
+          r += imgData[i];
+          g += imgData[i+1];
+          b += imgData[i+2];
+        }
+        r = Math.floor(r / totalPixels);
+        g = Math.floor(g / totalPixels);
+        b = Math.floor(b / totalPixels);
+        
+        const glowColor = `rgba(${r}, ${g}, ${b}, 0.65)`;
+        ambilightGlow.style.boxShadow = `0 0 75px 15px ${glowColor}`;
+        vContainer.style.background = `radial-gradient(circle, rgba(${r}, ${g}, ${b}, 0.18) 0%, #030611 100%)`;
+      } catch (e) {
+        // Handle tainted canvas from CORS
+        const accent = getComputedStyle(document.body).getPropertyValue('--primary').trim();
+        ambilightGlow.style.boxShadow = `0 0 75px 10px ${accent}4D`;
+        vContainer.style.background = `radial-gradient(circle, rgba(var(--primary-rgb), 0.12) 0%, #030611 100%)`;
+      }
+      
+      requestAnimationFrame(updateAmbilight);
+    }
+
+    function toggleAmbilight() {
+      ambilightEnabled = !ambilightEnabled;
+      const btn = document.getElementById('ambilightToggle');
+      if (ambilightEnabled) {
+        btn.classList.add('active');
+        requestAnimationFrame(updateAmbilight);
+      } else {
+        btn.classList.remove('active');
+        ambilightGlow.style.boxShadow = "none";
+        vContainer.style.background = ""; // Fallback to CSS default
+      }
+    }
+
+    // Cinema Mode Toggling
+    function toggleCinema() {
+      document.body.classList.toggle('cinema-mode');
+      const btn = document.getElementById('cinemaToggle');
+      btn.classList.toggle('active');
+    }
+
+    // Aspect Ratio Toggling (Contain / Cover / Fill)
+    let aspectMode = "contain";
+    function toggleAspectRatio() {
+      const vid = document.getElementById('video');
+      const btn = document.getElementById('aspectToggle');
+      
+      if (aspectMode === "contain") {
+        aspectMode = "fill";
+        vid.style.objectFit = "fill";
+        btn.classList.add('active');
+        btn.title = "Aspect Ratio: Fill (Stretched)";
+      } else if (aspectMode === "fill") {
+        aspectMode = "cover";
+        vid.style.objectFit = "cover";
+        btn.classList.add('active');
+        btn.title = "Aspect Ratio: Cover (Zoomed)";
+      } else {
+        aspectMode = "contain";
+        vid.style.objectFit = "contain";
+        btn.classList.remove('active');
+        btn.title = "Aspect Ratio: Original (Contain)";
+      }
+    }
+
+    // Diagnostics Panel Toggling
+    function toggleDiagnostics() {
+      const diag = document.getElementById('diagnosticsPanel');
+      const btn = document.getElementById('diagToggle');
+      if (diag.style.display === "none") {
+        diag.style.display = "grid";
+        btn.classList.add('active');
+        startDiagnosticsInterval();
+      } else {
+        diag.style.display = "none";
+        btn.classList.remove('active');
+        stopDiagnosticsInterval();
+      }
+    }
+
+    function startDiagnosticsInterval() {
+      diagInterval = setInterval(() => {
+        // 1. Buffer level calculation
+        let bufferLen = 0;
+        const buffered = video.buffered;
+        if (buffered.length > 0) {
+          const currTime = video.currentTime;
+          for (let i = 0; i < buffered.length; i++) {
+            if (currTime >= buffered.start(i) && currTime <= buffered.end(i)) {
+              bufferLen = buffered.end(i) - currTime;
+              break;
+            }
+          }
+        }
+        document.getElementById('diag-buffer').innerText = bufferLen.toFixed(1) + 's';
+
+        // 2. Video Dimensions
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+          document.getElementById('diag-resolution').innerText = `${video.videoWidth}x${video.videoHeight}`;
+        } else {
+          document.getElementById('diag-resolution').innerText = 'N/A';
+        }
+
+        // 3. Bandwidth
+        if (currentBandwidth > 0) {
+          document.getElementById('diag-bandwidth').innerText = currentBandwidth.toFixed(2) + ' Mbps';
+        } else {
+          document.getElementById('diag-bandwidth').innerText = 'N/A';
+        }
+
+        // 4. Latency
+        if (currentLatency > 0) {
+          document.getElementById('diag-latency').innerText = currentLatency.toFixed(0) + 'ms';
+        } else {
+          document.getElementById('diag-latency').innerText = 'N/A';
+        }
+      }, 1000);
+    }
+
+    function stopDiagnosticsInterval() {
+      if (diagInterval) {
+        clearInterval(diagInterval);
+        diagInterval = null;
+      }
+    }
+
+    // Picture-in-Picture logic
+    async function togglePiP() {
+      const btn = document.getElementById('pipBtn');
+      try {
+        if (video !== document.pictureInPictureElement) {
+          await video.requestPictureInPicture();
+          btn.classList.add('active');
+        } else {
+          await document.exitPictureInPicture();
+          btn.classList.remove('active');
+        }
+      } catch (error) {
+        console.error("Picture-in-Picture failed:", error);
+        alert("Picture-in-Picture is not supported or blocked in this browser.");
+      }
+    }
+
+    // Volume Control Logic
+    let lastVolume = 1;
+    function setVolume(val) {
+      video.volume = val;
+      video.muted = (val === 0);
+      updateVolumeUI();
+    }
+
+    function toggleVolumeMute() {
+      if (video.volume > 0 && !video.muted) {
+        lastVolume = video.volume;
+        video.volume = 0;
+        video.muted = true;
+      } else {
+        video.volume = lastVolume;
+        video.muted = false;
+      }
+      updateVolumeUI();
+    }
+
+    function updateVolumeUI() {
+      const slider = document.getElementById('volumeSlider');
+      const icon = document.getElementById('volumeIcon');
+      const pct = document.getElementById('volumePct');
+      
+      const val = video.muted ? 0 : video.volume;
+      slider.value = val;
+      pct.innerText = Math.round(val * 100) + '%';
+      
+      // Update Speaker icon SVG depending on level
+      if (val === 0) {
+        icon.innerHTML = `<path d="M6.717 3.55A.5.5 0 0 1 7 4v8a.5.5 0 0 1-.812.39L3.825 10.5H1.5A.5.5 0 0 1 1 10V6a.5.5 0 0 1 .5-.5h2.325l2.363-1.89a.5.5 0 0 1 .529-.06zm7.137 2.096a.5.5 0 0 1 0 .708L12.207 8l1.647 1.646a.5.5 0 0 1-.708.708L11.5 8.707l-1.646 1.647a.5.5 0 0 1-.708-.708L10.793 8 9.146 6.354a.5.5 0 1 1 .708-.708L11.5 7.293l1.646-1.647a.5.5 0 0 1 .708 0z"/>`;
+      } else if (val < 0.5) {
+        icon.innerHTML = `<path d="M9 4.4a.5.5 0 0 0-.812-.39L5.825 6.5H3.5A.5.5 0 0 0 3 7v2a.5.5 0 0 0 .5.5h2.325l2.363 2.39A.5.5 0 0 0 9 11.6V4.4zM7.5 5.72v6.56l-1.92-1.94A.5.5 0 0 0 5.25 10H4V8h1.25a.5.5 0 0 0 .33-.14L7.5 5.72zM10.125 5.125a.5.5 0 0 1 .75 0 4 4 0 0 1 0 5.75.5.5 0 1 1-.75-.75 3 3 0 0 0 0-4.25.5.5 0 0 1 0-.75z"/>`;
+      } else {
+        icon.innerHTML = `<path d="M11.536 14.01A8.47 8.47 0 0 0 14 10c0-1.61-.45-3.11-1.224-4.407a.5.5 0 0 0-.856.517A7.47 7.47 0 0 1 13 10c0 1.258-.334 2.44-.917 3.464a.5.5 0 0 0 .453.546zM9.73 11.485c.677-.923 1.077-2.061 1.077-3.29 0-1.23-.4-2.368-1.078-3.29a.5.5 0 0 0-.802.6c.53.722.84 1.61.84 2.69 0 1.08-.31 1.968-.84 2.69a.5.5 0 0 0 .802.6zM6.4 4a.5.5 0 0 0-.757-.429L3.028 5.6H1.5A1.5 1.5 0 0 0 0 7.1v1.8A1.5 1.5 0 0 0 1.5 10.4h1.528l2.615 2.029A.5.5 0 0 0 6.4 12V4zm-.9 7.72L3.328 10.1A.5.5 0 0 0 3 10H1.5a.5.5 0 0 1-.5-.5v-1.8a.5.5 0 0 1 .5-.5H3a.5.5 0 0 0 .328-.1l2.172-1.62v7.24z"/>`;
+      }
+    }
+
+    // Transient Volume Toast indicator logic
+    let toastTimeout = null;
+    function showVolumeToast(isMuted) {
+      const toast = document.getElementById('volumeToast');
+      if (!toast) return;
+      
+      const iconDiv = toast.querySelector('.volume-toast-icon');
+      if (isMuted) {
+        // Speaker with X icon
+        iconDiv.innerHTML = `<svg width="32" height="32" fill="currentColor" viewBox="0 0 16 16"><path d="M6.717 3.55A.5.5 0 0 1 7 4v8a.5.5 0 0 1-.812.39L3.825 10.5H1.5A.5.5 0 0 1 1 10V6a.5.5 0 0 1 .5-.5h2.325l2.363-1.89a.5.5 0 0 1 .529-.06zm7.137 2.096a.5.5 0 0 1 0 .708L12.207 8l1.647 1.646a.5.5 0 0 1-.708.708L11.5 8.707l-1.646 1.647a.5.5 0 0 1-.708-.708L10.793 8 9.146 6.354a.5.5 0 1 1 .708-.708L11.5 7.293l1.646-1.647a.5.5 0 0 1 .708 0z"/></svg>`;
+      } else {
+        // Speaker with soundwaves icon
+        iconDiv.innerHTML = `<svg width="32" height="32" fill="currentColor" viewBox="0 0 16 16"><path d="M11.536 14.01A8.47 8.47 0 0 0 14 10c0-1.61-.45-3.11-1.224-4.407a.5.5 0 0 0-.856.517A7.47 7.47 0 0 1 13 10c0 1.258-.334 2.44-.917 3.464a.5.5 0 0 0 .453.546zM9.73 11.485c.677-.923 1.077-2.061 1.077-3.29 0-1.23-.4-2.368-1.078-3.29a.5.5 0 0 0-.802.6c.53.722.84 1.61.84 2.69 0 1.08-.31 1.968-.84 2.69a.5.5 0 0 0 .802.6zM6.4 4a.5.5 0 0 0-.757-.429L3.028 5.6H1.5A1.5 1.5 0 0 0 0 7.1v1.8A1.5 1.5 0 0 0 1.5 10.4h1.528l2.615 2.029A.5.5 0 0 0 6.4 12V4zm-.9 7.72L3.328 10.1A.5.5 0 0 0 3 10H1.5a.5.5 0 0 1-.5-.5v-1.8a.5.5 0 0 1 .5-.5H3a.5.5 0 0 0 .328-.1l2.172-1.62v7.24z"/></svg>`;
+      }
+      
+      toast.style.display = "flex";
+      
+      // Trigger reflow to restart transition
+      toast.offsetHeight;
+      toast.classList.add('show');
+      
+      if (toastTimeout) {
+        clearTimeout(toastTimeout);
+      }
+      
+      toastTimeout = setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => {
+          if (!toast.classList.contains('show')) {
+            toast.style.display = "none";
+          }
+        }, 200);
+      }, 750);
+    }
+
+    // Theme Selector Dropdown actions
+    function toggleThemeDropdown() {
+      document.getElementById('themeDropdown').classList.toggle('show');
+    }
+
+    function setTheme(themeName) {
+      document.body.classList.remove('theme-pink', 'theme-emerald', 'theme-orange');
+      document.querySelectorAll('.theme-option').forEach(opt => opt.classList.remove('active'));
+      
+      if (themeName !== 'cyan') {
+        document.body.classList.add(`theme-${themeName}`);
+      }
+      
+      const options = document.querySelectorAll('.theme-option');
+      if (themeName === 'cyan') options[0].classList.add('active');
+      if (themeName === 'pink') options[1].classList.add('active');
+      if (themeName === 'emerald') options[2].classList.add('active');
+      if (themeName === 'orange') options[3].classList.add('active');
+      
+      localStorage.setItem('aptv_theme', themeName);
+    }
+
+    // Close dropdown on click outside
+    window.addEventListener('click', (e) => {
+      if (!e.target.closest('.theme-selector')) {
+        document.getElementById('themeDropdown').classList.remove('show');
+      }
+    });
+
+    // Event listener for category chips
+    document.querySelectorAll('.category-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.category-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        selectedCategory = chip.dataset.category;
+        renderChannels();
+      });
+    });
+
+    // Event listener for search bar
+    document.getElementById('searchBar').addEventListener('input', (e) => {
+      searchQuery = e.target.value;
+      renderChannels();
+    });
+
+    // Clock HUD updater
+    setInterval(() => {
+      document.getElementById('liveClock').innerText = new Date().toLocaleString();
+    }, 1000);
+
+    // Ambilight canvas update hooks on video playback states
+    video.addEventListener('play', () => {
+      if (ambilightEnabled) {
+        requestAnimationFrame(updateAmbilight);
+      }
+    });
+
+    // Keyboard Hotkey controls
+    window.addEventListener('keydown', (e) => {
+      const key = e.key;
+      
+      // Don't trigger shortcuts if user is typing in search input
+      if (document.activeElement && document.activeElement.id === 'searchBar') {
+        return;
+      }
+
+      // Arrows channel switching (Up/Down)
+      if (key === 'ArrowUp') {
+        e.preventDefault();
+        const filtered = getFilteredChannels();
+        if (filtered.length > 0 && currentChannel) {
+          const idx = filtered.indexOf(currentChannel);
+          if (idx > 0) switchChannel(filtered[idx - 1]);
+        }
+      }
+      
+      if (key === 'ArrowDown') {
+        e.preventDefault();
+        const filtered = getFilteredChannels();
+        if (filtered.length > 0 && currentChannel) {
+          const idx = filtered.indexOf(currentChannel);
+          if (idx < filtered.length - 1) switchChannel(filtered[idx + 1]);
+        }
+      }
+
+      // Spacebar for play/pause toggling
+      if (key === ' ') {
+        e.preventDefault();
+        if (video.paused) {
+          video.play();
+          healthLabel.innerText = "Status: Connected (Unmuted)";
+        } else {
+          video.pause();
+          healthLabel.innerText = "Status: Paused";
+        }
+      }
+
+      // F to toggle fullscreen
+      if (key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+
+      // C to toggle cinema mode
+      if (key.toLowerCase() === 'c') {
+        e.preventDefault();
+        toggleCinema();
+      }
+
+      // D to toggle diagnostics
+      if (key.toLowerCase() === 'd') {
+        e.preventDefault();
+        toggleDiagnostics();
+      }
+
+      // M to toggle mute
+      if (key.toLowerCase() === 'm') {
+        e.preventDefault();
+        toggleVolumeMute();
+      }
+    });
+
+    // Initialize application
+    document.addEventListener('DOMContentLoaded', () => {
+      // Restore theme setting
+      const savedTheme = localStorage.getItem('aptv_theme') || 'cyan';
+      setTheme(savedTheme);
+
+      // Restore volume setting
+      const savedVolume = localStorage.getItem('aptv_volume');
+      if (savedVolume !== null) {
+        video.volume = parseFloat(savedVolume);
+      }
+      const savedMuted = localStorage.getItem('aptv_muted');
+      if (savedMuted !== null) {
+        video.muted = (savedMuted === 'true');
+      }
+      updateVolumeUI();
+
+      // Listen to volumechange events to keep UI always in sync
+      video.addEventListener('volumechange', () => {
+        updateVolumeUI();
+        localStorage.setItem('aptv_volume', video.volume);
+        localStorage.setItem('aptv_muted', video.muted);
+        showVolumeToast(video.muted || video.volume === 0);
+      });
+
+      // Click on video viewport to toggle mute
+      video.addEventListener('click', (e) => {
+        e.preventDefault();
+        toggleVolumeMute();
+      });
+
+      renderChannels();
+      // Start with the first channel (Somoy TV)
+      if (channels.length > 0) {
+        switchChannel(channels[0]);
+      }
+      
+      // Monitor PiP status and toggle button state accordingly
+      video.addEventListener('enterpictureinpicture', () => {
+        document.getElementById('pipBtn').classList.add('active');
+      });
+      video.addEventListener('leavepictureinpicture', () => {
+        document.getElementById('pipBtn').classList.remove('active');
+      });
+    });
+  </script>
+</body>
+</html>

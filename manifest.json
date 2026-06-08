@@ -1,0 +1,16 @@
+{
+  "short_name": "APTV",
+  "name": "Authority Park TV",
+  "icons": [
+    {
+      "src": "/logo.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ],
+  "start_url": "/",
+  "background_color": "#080c14",
+  "theme_color": "#ff3366",
+  "display": "standalone",
+  "orientation": "any"
+}
